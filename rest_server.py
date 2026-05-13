@@ -47,10 +47,24 @@ def start_timer():
 @app.after_request
 def log_request_to_influx(response):
     try:
-        latency_ms = float((time.time() - request.start_time) * 1000)
+        server_processing_ms = float((time.time() - request.start_time) * 1000)
+
+        # Ambil RTT dari client jika tersedia.
+        # Header ini dikirim oleh rest_client.py / rest_flood.py.
+        client_rtt_ms = request.headers.get("X-Client-RTT-Ms")
+
+        try:
+            latency_ms = float(client_rtt_ms) if client_rtt_ms is not None else server_processing_ms
+        except Exception:
+            latency_ms = server_processing_ms
 
         method = request.method
         status_code = response.status_code
+
+        # Hitung ukuran payload REST dalam bytes
+        # Untuk REST, payload yang dihitung adalah ukuran response body.
+        response_body = response.get_data() or b""
+        payload_size_bytes = len(response_body)
 
         # Ambil traffic_type dari header.
         # Normal client: X-Traffic-Type: normal
@@ -92,6 +106,13 @@ def log_request_to_influx(response):
         if humidity is None:
             humidity = round(random.uniform(55.0, 75.0), 2)
 
+        print(
+            f"[REST DEBUG] traffic_type={traffic_type} | "
+            f"src={src} | client_rtt_ms={client_rtt_ms} | "
+            f"latency_ms={latency_ms} | payload_size_bytes={payload_size_bytes}",
+            flush=True
+        )    
+
         json_body = [
             {
                 "measurement": "protocol_metrics",
@@ -107,7 +128,8 @@ def log_request_to_influx(response):
                     "temperature": float(temperature),
                     "humidity": float(humidity),
                     "request_count": 1,
-                    "latency_ms": float(latency_ms)
+                    "latency_ms": float(latency_ms),
+                    "payload_size_bytes": float(payload_size_bytes)
                 }
             }
         ]

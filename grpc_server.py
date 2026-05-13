@@ -21,8 +21,6 @@ class SensorService(grpc_pb2_grpc.SensorServiceServicer):
         start_time = time.time()
 
         try:
-            latency_ms = float((time.time() - start_time) * 1000)
-
             device_id = request.device_id
 
             if "attack" in device_id or "attacker" in device_id or "flood" in device_id:
@@ -34,6 +32,20 @@ class SensorService(grpc_pb2_grpc.SensorServiceServicer):
 
             temperature = float(request.temperature)
             humidity = float(request.humidity)
+
+            # RTT dari client.
+            # Request pertama biasanya 0.0 karena belum ada RTT sebelumnya.
+            client_rtt_ms = float(request.rtt_ms)
+
+            # Fallback kalau client belum mengirim RTT
+            server_processing_ms = float((time.time() - start_time) * 1000)
+
+            if client_rtt_ms > 0:
+                latency_ms = client_rtt_ms
+            else:
+                latency_ms = server_processing_ms
+
+            payload_size_bytes = float(request.ByteSize())
 
             # Measurement: protocol_metrics
             # Tags: protocol, traffic_type, src, endpoint
@@ -47,6 +59,7 @@ class SensorService(grpc_pb2_grpc.SensorServiceServicer):
                 f"temperature={temperature},"
                 f"humidity={humidity},"
                 f"latency_ms={latency_ms},"
+                f"payload_size_bytes={payload_size_bytes},"
                 f"request_count=1i"
             )
 
@@ -62,7 +75,9 @@ class SensorService(grpc_pb2_grpc.SensorServiceServicer):
                 f"status={response.status_code} | "
                 f"traffic_type={traffic_type} | src={src} | "
                 f"temperature={temperature} | humidity={humidity} | "
-                f"latency_ms={round(latency_ms, 2)}",
+                f"client_rtt_ms={client_rtt_ms} | "
+                f"latency_ms={round(latency_ms, 2)}|"
+                f"payload_size_bytes={payload_size_bytes}",
                 flush=True
             )
 

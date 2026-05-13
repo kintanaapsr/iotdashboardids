@@ -18,45 +18,91 @@ args = parser.parse_args()
 # ============================
 # CONFIG
 # ============================
-URI = "coap://localhost:5683/sensor/temp?attack"
+BASE_URI = "coap://localhost:5683/sensor/temp"
 
 RATE = args.rate
 DURATION = args.duration
 CONCURRENCY = args.concurrency
 
+# ============================
+# GLOBAL COUNTERS
+# ============================
 count_success = 0
 count_error = 0
 start_time = None
 
+last_rtt_ms = 0.0
+
+counter_lock = asyncio.Lock()
+rtt_lock = asyncio.Lock()
+
+async def get_last_rtt_ms():
+    async with rtt_lock:
+        return last_rtt_ms
+
+
+async def update_last_rtt_ms(value):
+    global last_rtt_ms
+    async with rtt_lock:
+        last_rtt_ms = value
+
+
+async def increment_success():
+    global count_success
+    async with counter_lock:
+        count_success += 1
+
+
+async def increment_error():
+    global count_error
+    async with counter_lock:
+        count_error += 1
+
+
+async def get_counts():
+    async with counter_lock:
+        return count_success, count_error
 
 async def send_request(context, semaphore):
-    global count_success, count_error
-
     async with semaphore:
+        previous_rtt_ms = await get_last_rtt_ms()
+
+        # RTT request sebelumnya dikirim ke server lewat query rtt_ms
+        uri = f"{BASE_URI}?attack&rtt_ms={round(previous_rtt_ms, 2)}"
+
         request = aiocoap.Message(
             code=aiocoap.GET,
-            uri=URI
+            uri=uri
         )
 
         try:
+            request_start = time.time()
+            
             await context.request(request).response
-            count_success += 1
+
+            request_end = time.time()
+            current_rtt_ms = (request_end - request_start) * 1000
+            await update_last_rtt_ms(current_rtt_ms)
+
+            await increment_success()
 
         except Exception:
-            count_error += 1
-
+            await increment_error()
 
 async def stats_printer():
     while True:
         await asyncio.sleep(1)
 
         elapsed = time.time() - start_time if start_time else 0
-        total = count_success + count_error
+        success, error = await get_counts()
+        total = success + error
         avg_rate = total / elapsed if elapsed > 0 else 0
+        current_rtt = await get_last_rtt_ms()   
 
         print(
-            f"[COAP FLOOD] total={total} | success={count_success} | "
-            f"error={count_error} | avg_rate={avg_rate:.2f} req/s",
+            f"[COAP FLOOD] total={total} | success={success} | "
+            f"error={error} | avg_rate={avg_rate:.2f} req/s |"
+            f"last_rtt={current_rtt:.2f} ms",
             flush=True
         )
 
@@ -71,10 +117,11 @@ async def main():
     next_send_time = start_time
 
     print("[COAP FLOOD] Started")
-    print(f"URI         : {URI}")
+    print(f"URI         : {BASE_URI}?attack&rtt_ms=<previous_rtt>")
     print(f"Rate        : {'unlimited' if RATE == 0 else str(RATE) + ' req/s'}")
     print(f"Duration    : {'unlimited' if DURATION == 0 else str(DURATION) + ' seconds'}")
     print(f"Concurrency : {CONCURRENCY}")
+    print("Mode        : Client-side RTT via rtt_ms query")
     print("Stop        : CTRL + C")
 
     asyncio.create_task(stats_printer())
@@ -107,12 +154,15 @@ async def main():
         await asyncio.sleep(1)
 
         elapsed = time.time() - start_time
-        total = count_success + count_error
+        success, error = await get_counts()
+        total = success + error
         avg_rate = total / elapsed if elapsed > 0 else 0
+        current_rtt = await get_last_rtt_ms()
 
         print(
-            f"[COAP FLOOD] Total={total} | success={count_success} | "
-            f"error={count_error} | elapsed={elapsed:.2f}s | avg_rate={avg_rate:.2f} req/s"
+            f"[COAP FLOOD] Total={total} | success={success} | "
+            f"error={error} | elapsed={elapsed:.2f}s |"
+            f"avg_rate={avg_rate:.2f} req/s | last_rtt={current_rtt:.2f} ms"
         )
 
 

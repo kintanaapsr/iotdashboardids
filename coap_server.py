@@ -38,7 +38,17 @@ class SensorResource(resource.Resource):
         # Normal : coap://localhost:5683/sensor/temp
         # Attack : coap://localhost:5683/sensor/temp?attack
         uri_query = request.opt.uri_query
-        traffic_type = "attack" if "attack" in uri_query else "normal"
+        traffic_type = "attack" if any("attack" in item for item in uri_query) else "normal"
+
+        # Ambil RTT dari client jika tersedia
+        client_rtt_ms = None
+
+        for query_item in uri_query:
+            if query_item.startswith("rtt_ms="):
+                try:
+                    client_rtt_ms = float(query_item.split("=", 1)[1])
+                except Exception:
+                    client_rtt_ms = None
 
         if traffic_type == "attack":
             src = "coap_flood_client"
@@ -48,8 +58,9 @@ class SensorResource(resource.Resource):
         temperature = round(random.uniform(25.0, 35.0), 2)
         humidity = round(random.uniform(55.0, 75.0), 2)
 
-        latency_ms = float((time.time() - start_time) * 1000)
-
+        server_processing_ms = float((time.time() - start_time) * 1000)
+        latency_ms = client_rtt_ms if client_rtt_ms is not None else server_processing_ms
+        
         payload = {
             "protocol": "coap",
             "endpoint": "/sensor/temp",
@@ -59,6 +70,10 @@ class SensorResource(resource.Resource):
             "humidity": humidity,
             "latency_ms": round(latency_ms, 2)
         }
+
+        # Hitung ukuran payload CoAP response dalam bytes
+        response_payload_bytes = json.dumps(payload).encode("utf-8")
+        payload_size_bytes = len(response_payload_bytes)
 
         try:
             json_body = [
@@ -74,6 +89,7 @@ class SensorResource(resource.Resource):
                         "temperature": float(temperature),
                         "humidity": float(humidity),
                         "latency_ms": float(latency_ms),
+                        "payload_size_bytes": float(payload_size_bytes),
                         "request_count": 1
                     }
                 }
@@ -85,7 +101,9 @@ class SensorResource(resource.Resource):
                 f"[COAP] written to InfluxDB | "
                 f"traffic_type={traffic_type} | src={src} | "
                 f"temperature={temperature} | humidity={humidity} | "
-                f"latency_ms={round(latency_ms, 2)}",
+                f"client_rtt_ms={client_rtt_ms} | "
+                f"latency_ms={round(latency_ms, 2)} |" 
+                f"payload_size_bytes={payload_size_bytes}",
                 flush=True
             )
 
@@ -93,7 +111,7 @@ class SensorResource(resource.Resource):
             print("[COAP ERROR] Gagal kirim metrik ke InfluxDB:", e, flush=True)
 
         return aiocoap.Message(
-            payload=json.dumps(payload).encode("utf-8"),
+            payload=response_payload_bytes,
             content_format=50
         )
 

@@ -7,27 +7,42 @@ from aiocoap import *
 # ============================
 # COAP NORMAL CLIENT
 # ============================
-COAP_URL = "coap://localhost:5683/sensor/temp"
+BASE_COAP_URL = "coap://localhost:5683/sensor/temp"
 INTERVAL_SECONDS = 5
 
+last_rtt_ms = 0.0
 
 async def main():
+    global last_rtt_ms
+
     protocol = await Context.create_client_context()
+
+    print("[COAP NORMAL] Started")
+    print(f"URL      : {BASE_COAP_URL}")
+    print(f"Interval : {INTERVAL_SECONDS} seconds")
+    print("Stop     : CTRL + C")
 
     while True:
         try:
+            # RTT request sebelumnya dikirim ke server
+            coap_url = f"{BASE_COAP_URL}?rtt_ms={round(last_rtt_ms, 2)}"
+
+            print("[COAP NORMAL] Sending request...")
+
             start_time = time.time()
 
-            request = Message(code=GET, uri=COAP_URL)
+            request = Message(code=GET, uri=coap_url)
             response = await protocol.request(request).response
 
-            latency_ms = round((time.time() - start_time) * 1000, 2)
+            end_time = time.time()
+            last_rtt_ms = (end_time - start_time) * 1000
 
             payload = json.loads(response.payload.decode("utf-8"))
 
             print("[COAP NORMAL]")
             print("Response:", payload)
-            print("Client RTT latency_ms:", latency_ms)
+            print(f"RTT: {last_rtt_ms:.2f} ms")
+            print(f"Sent previous RTT: {coap_url}")
 
         except Exception as e:
             print("[COAP NORMAL ERROR]", e)

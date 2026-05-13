@@ -2,6 +2,7 @@ import argparse
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 import requests
 
@@ -38,32 +39,74 @@ HEADERS = {
 # ============================
 count_success = 0
 count_error = 0
+last_rtt_ms = 0.0
+
+counter_lock = Lock()
+rtt_lock = Lock()
+
 start_time = time.time()
 
+def get_last_rtt_ms():
+    with rtt_lock:
+        return last_rtt_ms
+
+def update_last_rtt_ms(value):
+    global last_rtt_ms
+    with rtt_lock:
+        last_rtt_ms = value
+
+def increment_success():
+    global count_success
+    with counter_lock:
+        count_success += 1
+
+def increment_error():
+    global count_error
+    with counter_lock:
+        count_error += 1
+
+def get_total_count():
+    with counter_lock:
+        return count_success + count_error, count_success, count_error
 
 def send_request():
-    global count_success, count_error
 
     payload = {
         "temperature": round(random.uniform(25.0, 35.0), 2),
         "humidity": round(random.uniform(55.0, 75.0), 2)
     }
 
+    previous_rtt_ms = get_last_rtt_ms()
+
+    headers = {
+        "X-Traffic-Type": "attack",
+        "X-Client-Name": "rest_flood_client",
+
+        # RTT dari request sebelumnya dikirim ke REST server
+        "X-Client-RTT-Ms": str(round(previous_rtt_ms, 2))
+    }
+
     try:
+        request_start = time.time()
+
         response = requests.post(
             URL,
             json=payload,
-            headers=HEADERS,
+            headers=headers,
             timeout=3
         )
 
+        request_end = time.time()
+        current_rtt_ms = (request_end - request_start) * 1000
+        update_last_rtt_ms(current_rtt_ms)
+
         if response.status_code < 500:
-            count_success += 1
+            increment_success()
         else:
-            count_error += 1
+            increment_error()
 
     except Exception:
-        count_error += 1
+        increment_error()
 
 
 def unlimited_worker():
@@ -76,6 +119,7 @@ print(f"URL      : {URL}")
 print(f"Rate     : {'unlimited' if RATE == 0 else str(RATE) + ' req/s'}")
 print(f"Duration : {'unlimited' if DURATION == 0 else str(DURATION) + ' seconds'}")
 print(f"Workers  : {WORKERS}")
+print("Mode     : Client-side RTT via X-Client-RTT-Ms")
 print("Stop     : CTRL + C")
 
 try:
@@ -87,12 +131,16 @@ try:
 
             while True:
                 time.sleep(1)
+
                 elapsed = time.time() - start_time
-                total = count_success + count_error
+                total, success, error = get_total_count()
                 avg_rate = total / elapsed if elapsed > 0 else 0
+                current_rtt = get_last_rtt_ms()
+
                 print(
-                    f"[REST FLOOD] total={total} | success={count_success} | "
-                    f"error={count_error} | avg_rate={avg_rate:.2f} req/s",
+                    f"[REST FLOOD] total={total} | success={success} | "
+                    f"error={error} | avg_rate={avg_rate:.2f} req/s | "
+                    f"last_rtt={current_rtt:.2f} ms",
                     flush=True
                 )
 
@@ -108,13 +156,16 @@ try:
 
                 executor.submit(send_request)
 
-                total = count_success + count_error
+                total, success, error = get_total_count()
                 if total > 0 and total % 100 == 0:
                     elapsed = time.time() - start_time
                     avg_rate = total / elapsed if elapsed > 0 else 0
+                    current_rtt = get_last_rtt_ms()
+
                     print(
-                        f"[REST FLOOD] total={total} | success={count_success} | "
-                        f"error={count_error} | avg_rate={avg_rate:.2f} req/s",
+                        f"[REST FLOOD] total={total} | success={success} | "
+                        f"error={error} | avg_rate={avg_rate:.2f} req/s | "
+                        f"last_rtt={current_rtt:.2f} ms ",
                         flush=True
                     )
 
@@ -131,10 +182,13 @@ except KeyboardInterrupt:
 
 finally:
     elapsed = time.time() - start_time
-    total = count_success + count_error
+    total, success, error = get_total_count()
     avg_rate = total / elapsed if elapsed > 0 else 0
+    current_rtt = get_last_rtt_ms()
 
     print(
-        f"[REST FLOOD] Total={total} | success={count_success} | "
-        f"error={count_error} | elapsed={elapsed:.2f}s | avg_rate={avg_rate:.2f} req/s"
+        f"[REST FLOOD] Total={total} | success={success} | "
+        f"error={error} | elapsed={elapsed:.2f}s | "
+        f"avg_rate={avg_rate:.2f} req/s | last_rtt={current_rtt:.2f} ms",
+        flush=True  
     )

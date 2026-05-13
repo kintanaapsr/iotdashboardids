@@ -11,8 +11,22 @@ venv/
 *.pcapng
 *.log
 
+*.bak
+
 snort/log/*
 !snort/log/alert_fast.txt
+
+# Django
+db.sqlite3
+*.sqlite3
+django/db.sqlite3
+django/*.sqlite3
+django/media/
+django/staticfiles/
+
+# Python/Django cache
+django/**/__pycache__/
+django/**/*.pyc
 
 .DS_Store
 Thumbs.db

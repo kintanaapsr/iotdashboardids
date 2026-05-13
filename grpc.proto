@@ -11,6 +11,7 @@ message SensorRequest {
   float temperature = 2;
   float humidity = 3;
   int64 timestamp = 4;
+  float rtt_ms = 5;
 }
 
 message SensorReply {

@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ngrpc.proto\x12\x04grpc\"\\\n\rSensorRequest\x12\x11\n\tdevice_id\x18\x01 \x01(\t\x12\x13\n\x0btemperature\x18\x02 \x01(\x02\x12\x10\n\x08humidity\x18\x03 \x01(\x02\x12\x11\n\ttimestamp\x18\x04 \x01(\x03\".\n\x0bSensorReply\x12\x0e\n\x06status\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t2I\n\rSensorService\x12\x38\n\x0eSendSensorData\x12\x13.grpc.SensorRequest\x1a\x11.grpc.SensorReplyb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ngrpc.proto\x12\x04grpc\"l\n\rSensorRequest\x12\x11\n\tdevice_id\x18\x01 \x01(\t\x12\x13\n\x0btemperature\x18\x02 \x01(\x02\x12\x10\n\x08humidity\x18\x03 \x01(\x02\x12\x11\n\ttimestamp\x18\x04 \x01(\x03\x12\x0e\n\x06rtt_ms\x18\x05 \x01(\x02\".\n\x0bSensorReply\x12\x0e\n\x06status\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t2I\n\rSensorService\x12\x38\n\x0eSendSensorData\x12\x13.grpc.SensorRequest\x1a\x11.grpc.SensorReplyb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,9 +32,9 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'grpc_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_SENSORREQUEST']._serialized_start=20
-  _globals['_SENSORREQUEST']._serialized_end=112
-  _globals['_SENSORREPLY']._serialized_start=114
-  _globals['_SENSORREPLY']._serialized_end=160
-  _globals['_SENSORSERVICE']._serialized_start=162
-  _globals['_SENSORSERVICE']._serialized_end=235
+  _globals['_SENSORREQUEST']._serialized_end=128
+  _globals['_SENSORREPLY']._serialized_start=130
+  _globals['_SENSORREPLY']._serialized_end=176
+  _globals['_SENSORSERVICE']._serialized_start=178
+  _globals['_SENSORSERVICE']._serialized_end=251
 # @@protoc_insertion_point(module_scope)

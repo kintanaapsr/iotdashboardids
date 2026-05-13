@@ -204,6 +204,30 @@ services:
     networks:
       - iot-net
 
+  django_app:
+    build:
+      context: ./django
+      dockerfile: Dockerfile
+    container_name: django_app
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./django:/app
+    depends_on:
+      - influxdb
+    environment:
+      - INFLUXDB_HOST=influxdb
+      - INFLUXDB_PORT=8086
+      - INFLUXDB_DATABASE=iot_data
+      - INFLUXDB_USERNAME=admin
+      - INFLUXDB_PASSWORD=admin123    
+      - TELEGRAM_BOT_TOKEN=8691729743:AAEZ0ttzejlrsVAHroBX-wxYnwPF8Obfqgs
+      - TELEGRAM_CHAT_ID=1397824124
+    networks:
+      - iot-net
+
+
 volumes:
   grafana-data:
   influxdb-data:

@@ -1,0 +1,698 @@
+{% extends 'iotdashboard/base.html' %}
+{% block title %}Alert{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    /* =========================================================
+       1. PAGE HEADER
+       ========================================================= */
+    .page-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 8px;
+    }
+
+    .page-subtitle {
+        color: #6b7280;
+        font-size: 17px;
+        margin-bottom: 24px;
+    }
+
+    .alert-meta {
+        font-size: 13px;
+        color: #64748b;
+        margin-top: 8px;
+        margin-bottom: 14px;
+    }
+
+    /* =========================================================
+       2. FILTER
+       ========================================================= */
+    .filter-container {
+        margin: 16px 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .filter-container label,
+    .threat-filter label {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+    }
+
+    .filter-container select,
+    .threat-filter select {
+        padding: 7px 12px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+        background: white;
+        font-size: 14px;
+    }
+
+    /* =========================================================
+       3. SUMMARY CARDS
+       ========================================================= */
+    .card-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+
+    .stat-card {
+        background: white;
+        color: #111827;
+        border-radius: 12px;
+        padding: 14px 16px;
+        min-height: 88px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        border-left: 5px solid transparent;
+    }
+
+    .stat-card h4 {
+        font-size: 13px;
+        font-weight: 500;
+        margin-bottom: 8px;
+        color: #6b7280;
+    }
+
+    .stat-card p {
+        font-size: 24px;
+        font-weight: 700;
+        margin: 0;
+        color: #111827;
+    }
+
+    .card-blue { border-left-color: #2563eb; }
+    .card-red { border-left-color: #dc2626; }
+    .card-green { border-left-color: #059669; }
+    .card-purple { border-left-color: #7c3aed; }
+    .card-orange { border-left-color: #f59e0b; }
+
+    /* =========================================================
+       4. GENERAL BOX / CARD COMPONENT
+       ========================================================= */
+    .section-box,
+    .chart-box {
+        background: white;
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+
+    .section-title,
+    .chart-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 8px;
+    }
+
+    .section-subtitle,
+    .chart-subtitle {
+        font-size: 15px;
+        color: #6b7280;
+        margin-bottom: 18px;
+    }
+
+    .chart-wrapper {
+        position: relative;
+        height: 185px;
+    }
+
+    /* =========================================================
+       5. PROTOCOL ALERT CARDS
+       ========================================================= */
+    .protocol-section {
+        margin-bottom: 24px;
+    }
+
+    .protocol-card-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 24px;
+    }
+
+    .protocol-card {
+        background: white;
+        border-radius: 12px;
+        padding: 14px 16px;
+        min-height: 82px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        border-left: 5px solid transparent;
+    }
+
+    .protocol-card h4 {
+        font-size: 13px;
+        font-weight: 600;
+        color: #6b7280;
+        margin-bottom: 8px;
+    }
+
+    .protocol-card p {
+        font-size: 24px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+
+    /* =========================================================
+       6. THREAT ACTIVITY PER PROTOCOL
+       ========================================================= */
+    .threat-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 4px 0 12px 0;
+        flex-wrap: wrap;
+    }
+
+    .threat-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+
+    .threat-filter {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .timeline-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 24px;
+    }
+
+    .timeline-grid .chart-box {
+        padding: 14px 16px;
+    }
+
+    .timeline-grid .chart-title {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .timeline-grid .chart-subtitle {
+        font-size: 12px;
+        color: #6b7280;
+        margin-bottom: 8px;
+    }
+
+    /* =========================================================
+       7. TABLE - RECENT ALERT LOGS
+       ========================================================= */
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        overflow: hidden;
+        border-radius: 10px;
+    }
+
+    thead {
+        background: #111827;
+        color: white;
+    }
+
+    th,
+    td {
+        text-align: left;
+        padding: 14px 12px;
+        border: 1px solid #e5e7eb;
+        font-size: 14px;
+    }
+
+    tbody tr:nth-child(even) {
+        background: #f9fafb;
+    }
+
+    /* =========================================================
+       8. BADGES
+       ========================================================= */
+    .badge {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .badge-low {
+        background: #E8F7E6;
+        color: #2E7D32;
+    }
+
+    .badge-medium {
+        background: #FFF6DB;
+        color: #B78103;
+    }
+
+    .badge-high {
+        background: #FFEAD9;
+        color: #C25B1D;
+    }
+
+    .badge-critical {
+        background: #FDECEC;
+        color: #C62828;
+    }
+
+    .badge-active {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .badge-resolved {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    /* =========================================================
+       9. RESPONSIVE
+       ========================================================= */
+    @media (max-width: 1024px) {
+        .card-grid,
+        .protocol-card-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .timeline-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-wrapper {
+            height: 210px;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .card-grid,
+        .protocol-card-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .stat-card,
+        .protocol-card {
+            min-height: 82px;
+        }
+
+        .stat-card p,
+        .protocol-card p {
+            font-size: 22px;
+        }
+
+        .section-title,
+        .chart-title {
+            font-size: 20px;
+        }
+
+        .threat-title {
+            font-size: 20px;
+        }
+    }
+</style>
+
+<div class="page-title">Alert Monitoring 🚨</div>
+<div class="page-subtitle">
+    Ringkasan alert serangan DoS yang terdeteksi pada protokol MQTT, REST API, CoAP, dan gRPC.
+</div>
+
+<div class="filter-container">
+    <label for="alertRange">Time Range:</label>
+
+    <select id="alertRange">
+        <option value="5m">5 Minutes</option>
+        <option value="15m">15 Minutes</option>
+        <option value="30m" selected>30 Minutes</option>
+        <option value="1h">1 Hour</option>
+        <option value="24h">24 Hours</option>
+    </select>
+</div>
+
+<div class="alert-meta">
+    Last updated: <span id="lastUpdated">-</span>
+</div>
+
+<!-- =========================================================
+     SUMMARY CARDS
+     ========================================================= -->
+<div class="card-grid">
+    <div class="stat-card card-blue">
+        <h4>Total Alerts</h4>
+        <p id="totalAlerts">-</p>
+    </div>
+
+    <div class="stat-card card-red">
+        <h4>Detected DoS Alerts</h4>
+        <p id="detectedDosAlerts">-</p>
+    </div>
+
+    <div class="stat-card card-green">
+        <h4>Most Targeted Protocol</h4>
+        <p id="mostTargetedProtocol">-</p>
+    </div>
+
+    <div class="stat-card card-purple">
+        <h4>Most Peak Threat Time</h4>
+        <p id="mostPeakThreatTime">-</p>
+    </div>
+</div>
+
+<!-- =========================================================
+     PROTOCOL ALERT CARDS
+     ========================================================= -->
+<section class="protocol-section">
+    <div class="section-title">Alerts by Protocol</div>
+    <div class="section-subtitle">
+        Menampilkan jumlah total alert DoS yang terdeteksi pada masing-masing protokol dalam rentang waktu yang dipilih.
+    </div>
+
+    <div class="protocol-card-grid">
+        <div class="protocol-card card-blue">
+            <h4>MQTT Alerts</h4>
+            <p id="mqttAlertCount">-</p>
+        </div>
+
+        <div class="protocol-card card-green">
+            <h4>REST API Alerts</h4>
+            <p id="restAlertCount">-</p>
+        </div>
+
+        <div class="protocol-card card-orange">
+            <h4>CoAP Alerts</h4>
+            <p id="coapAlertCount">-</p>
+        </div>
+
+        <div class="protocol-card card-red">
+            <h4>gRPC Alerts</h4>
+            <p id="grpcAlertCount">-</p>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     THREAT ACTIVITY PER PROTOCOL
+     ========================================================= -->
+<div class="threat-header-row">
+    <div class="threat-title">Threat Activity per Protocol</div>
+
+    <div class="threat-filter">
+        <label for="threatActivityFilter">Activity:</label>
+
+        <select id="threatActivityFilter">
+            <option value="All" selected>All Activity</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+        </select>
+    </div>
+</div>
+
+<section class="timeline-grid">
+    <div class="chart-box">
+        <div class="chart-title">MQTT Threat Activity</div>
+        <div class="chart-subtitle">
+            Jumlah alert MQTT per menit. Warna titik/garis menunjukkan level threat activity.
+        </div>
+        <div class="chart-wrapper">
+            <canvas id="mqttThreatActivityChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-title">API Threat Activity</div>
+        <div class="chart-subtitle">
+            Jumlah alert REST API per menit. Warna titik/garis menunjukkan level threat activity.
+        </div>
+        <div class="chart-wrapper">
+            <canvas id="apiThreatActivityChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-title">CoAP Security Events</div>
+        <div class="chart-subtitle">
+            Jumlah alert CoAP per menit. Warna titik/garis menunjukkan level threat activity.
+        </div>
+        <div class="chart-wrapper">
+            <canvas id="coapSecurityEventsChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-title">gRPC Threat Monitoring</div>
+        <div class="chart-subtitle">
+            Jumlah alert gRPC per menit. Warna titik/garis menunjukkan level threat activity.
+        </div>
+        <div class="chart-wrapper">
+            <canvas id="grpcThreatMonitoringChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     RECENT ALERT LOGS
+     ========================================================= -->
+<section class="section-box">
+    <div class="section-title">Recent Alert Logs</div>
+    <div class="section-subtitle">
+        Daftar alert terbaru yang terdeteksi oleh sistem monitoring keamanan IoT.
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Protocol</th>
+                <th>Alert Type</th>
+                <th>Severity</th>
+                <th>Source IP</th>
+                <th>Destination Port</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="alertLogsBody"></tbody>
+    </table>
+</section>
+
+<script>
+    const mqttThreatActivityCtx = document.getElementById("mqttThreatActivityChart");
+    const apiThreatActivityCtx = document.getElementById("apiThreatActivityChart");
+    const coapSecurityEventsCtx = document.getElementById("coapSecurityEventsChart");
+    const grpcThreatMonitoringCtx = document.getElementById("grpcThreatMonitoringChart");
+
+    function getActivityColor(activity) {
+        if (activity === "Low") return "#6BBF59";
+        if (activity === "Medium") return "#F2C94C";
+        if (activity === "High") return "#EB5757";
+        return "#9ca3af";
+    }
+
+    function createThreatActivityChart(ctx, protocolLabel) {
+        return new Chart(ctx, {
+            type: "line",
+            data: {
+                datasets: [{
+                    label: `${protocolLabel} Alert Count`,
+                    data: [],
+                    parsing: {
+                        xAxisKey: "x",
+                        yAxisKey: "y"
+                    },
+                    borderColor: "#111827",
+                    backgroundColor: "rgba(17, 24, 39, 0.08)",
+                    pointBackgroundColor: [],
+                    pointBorderColor: [],
+                    pointRadius: 3,
+                    pointHoverRadius: 5,
+                    borderWidth: 2,
+                    tension: 0.35,
+                    fill: true,
+                    spanGaps: false,
+                    segment: {
+                        borderColor: function(context) {
+                            if (!context.p1 || !context.p1.raw) {
+                                return "#111827";
+                            }
+
+                            return getActivityColor(context.p1.raw.activity);
+                        }
+                    }
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const point = context.raw;
+
+                                if (!point || point.y === null) {
+                                    return "No data";
+                                }
+
+                                return `${point.activity}: ${point.y} alerts`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        type: "category",
+                        title: {
+                            display: true,
+                            text: "Time"
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: "Alert Count per Minute"
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateThreatActivityChart(chart, points, selectedActivity) {
+        const safePoints = points || [];
+
+        const filteredPoints = safePoints.map(point => {
+            if (selectedActivity === "All" || point.activity === selectedActivity) {
+                return point;
+            }
+
+            return {
+                ...point,
+                y: null
+            };
+        });
+
+        chart.data.datasets[0].data = filteredPoints;
+        chart.data.datasets[0].pointBackgroundColor = filteredPoints.map(point => getActivityColor(point.activity));
+        chart.data.datasets[0].pointBorderColor = filteredPoints.map(point => getActivityColor(point.activity));
+
+        chart.update();
+    }
+
+    const mqttThreatActivityChart = createThreatActivityChart(mqttThreatActivityCtx, "MQTT");
+    const apiThreatActivityChart = createThreatActivityChart(apiThreatActivityCtx, "REST API");
+    const coapSecurityEventsChart = createThreatActivityChart(coapSecurityEventsCtx, "CoAP");
+    const grpcThreatMonitoringChart = createThreatActivityChart(grpcThreatMonitoringCtx, "gRPC");
+
+    function getSeverityBadge(severity) {
+        if (severity === "Low") {
+            return `<span class="badge badge-low">${severity}</span>`;
+        } else if (severity === "Medium") {
+            return `<span class="badge badge-medium">${severity}</span>`;
+        } else if (severity === "High") {
+            return `<span class="badge badge-high">${severity}</span>`;
+        } else {
+            return `<span class="badge badge-critical">${severity}</span>`;
+        }
+    }
+
+    function getStatusBadge(status) {
+        if (status === "Resolved") {
+            return `<span class="badge badge-resolved">${status}</span>`;
+        } else {
+            return `<span class="badge badge-active">${status}</span>`;
+        }
+    }
+
+    function loadAlertData() {
+        const selectedRange = document.getElementById("alertRange").value;
+        const selectedActivity = document.getElementById("threatActivityFilter").value;
+
+        fetch(`/alert_data/?range=${selectedRange}`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById("totalAlerts").textContent = data.summary_cards.total_alerts;
+                document.getElementById("detectedDosAlerts").textContent = data.summary_cards.detected_dos_alerts;
+                document.getElementById("mostTargetedProtocol").textContent = data.summary_cards.most_targeted_protocol;
+                document.getElementById("mostPeakThreatTime").textContent = data.summary_cards.most_peak_threat_time;
+
+                document.getElementById("lastUpdated").textContent = data.last_updated;
+
+                const protocolItems = data.alerts_by_protocol.items || {};
+
+                document.getElementById("mqttAlertCount").textContent = protocolItems["MQTT"] || 0;
+                document.getElementById("restAlertCount").textContent = protocolItems["REST API"] || 0;
+                document.getElementById("coapAlertCount").textContent = protocolItems["CoAP"] || 0;
+                document.getElementById("grpcAlertCount").textContent = protocolItems["gRPC"] || 0;
+
+                updateThreatActivityChart(
+                    mqttThreatActivityChart,
+                    data.threat_activities["MQTT"]?.points || [],
+                    selectedActivity
+                );
+
+                updateThreatActivityChart(
+                    apiThreatActivityChart,
+                    data.threat_activities["REST API"]?.points || [],
+                    selectedActivity
+                );
+
+                updateThreatActivityChart(
+                    coapSecurityEventsChart,
+                    data.threat_activities["CoAP"]?.points || [],
+                    selectedActivity
+                );
+
+                updateThreatActivityChart(
+                    grpcThreatMonitoringChart,
+                    data.threat_activities["gRPC"]?.points || [],
+                    selectedActivity
+                );
+
+                const tableBody = document.getElementById("alertLogsBody");
+                tableBody.innerHTML = "";
+
+                data.alert_logs.forEach(item => {
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td>${item.time}</td>
+                            <td>${item.protocol}</td>
+                            <td>${item.alert_type}</td>
+                            <td>${getSeverityBadge(item.severity)}</td>
+                            <td>${item.source_ip}</td>
+                            <td>${item.destination_port}</td>
+                            <td>${getStatusBadge(item.status)}</td>
+                        </tr>
+                    `;
+                });
+            })
+            .catch(error => console.error("Error loading alert data:", error));
+    }
+
+    document.getElementById("alertRange").addEventListener("change", function() {
+        loadAlertData();
+    });
+
+    document.getElementById("threatActivityFilter").addEventListener("change", function() {
+        loadAlertData();
+    });
+
+    loadAlertData();
+    setInterval(loadAlertData, 5000);
+</script>
+{% endblock %}
